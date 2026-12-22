@@ -1,31 +1,47 @@
 <resources>
     <string name="app_name">SilentVIP</string>
-    <string name="service_label">SilentVIP – Instagram Call &amp; Notification Filter</string>
+    <string name="service_label">SilentVIP – Call &amp; Notification Filter</string>
 
+    <!-- Top bar & navigation -->
+    <string name="action_back">Back</string>
     <string name="action_language">Language</string>
     <string name="action_tutorial">Tutorial</string>
     <string name="action_about">About &amp; Privacy</string>
     <string name="tab_vip">VIP Calls</string>
     <string name="tab_blacklist">Blacklist</string>
 
+    <!-- Home Menu -->
+    <string name="home_section_title">Select a channel to configure</string>
+    <string name="home_instagram_title">Instagram</string>
+    <string name="home_instagram_subtitle">Ring for VIP calls and hide all notifications from blocked accounts.</string>
+    <string name="home_phone_title">Phone calls</string>
+    <string name="home_phone_subtitle">Ring for VIP callers and silence unwanted numbers or 0X prefixes.</string>
+    <string name="home_summary_instagram">VIP: %1$d  ·  Blocked: %2$d</string>
+    <string name="home_summary_phone">VIP: %1$d  ·  Blocked: %2$d  ·  Prefixes: %3$d</string>
+    <string name="home_status_active">Active</string>
+    <string name="home_status_paused">Paused</string>
+
+    <!-- Language dialog -->
     <string name="language_dialog_title">App language</string>
     <string name="language_system">System default</string>
     <string name="language_french">Français</string>
     <string name="language_english">English</string>
     <string name="language_spanish">Español</string>
 
+    <!-- Permissions banner & setup -->
     <string name="permissions_missing_title">Required permissions (%1$d/2)</string>
-    <string name="permissions_missing_subtitle">SilentVIP needs notification and ringtone access to filter Instagram events locally.</string>
+    <string name="permissions_missing_subtitle">SilentVIP needs notification and ringtone access to filter calls locally.</string>
     <string name="perm_notif_title">Notification access</string>
-    <string name="perm_notif_desc">Detects incoming Instagram calls and hides notifications from blocked accounts.</string>
+    <string name="perm_notif_desc">Detects incoming Instagram and phone calls locally and hides blocked notifications.</string>
     <string name="perm_notif_button">Enable notification access</string>
     <string name="perm_dnd_title">Do Not Disturb control</string>
-    <string name="perm_dnd_desc">Temporarily unmutes your ringer when a VIP calls, then restores silent mode.</string>
+    <string name="perm_dnd_desc">Adjusts ringer volume automatically for VIP or blocked calls.</string>
     <string name="perm_dnd_button">Allow Do Not Disturb access</string>
     <string name="perm_status_granted">Active</string>
     <string name="perm_status_missing">Required</string>
-    <string name="disclosure_offline_note">100% offline: notifications are checked locally on your device. No internet permission is declared.</string>
+    <string name="disclosure_offline_note">100% offline: calls and notifications are checked locally on your device. No internet permission is declared.</string>
 
+    <!-- Battery card -->
     <string name="battery_card_title">Background reliability</string>
     <string name="battery_open_button">Battery settings</string>
     <string name="battery_autostart_button">Autostart</string>
@@ -36,57 +52,86 @@
     <string name="battery_guide_huawei">Open Battery, then App launch, and allow SilentVIP to run in the background.</string>
     <string name="battery_guide_default">Open Battery usage and select Unrestricted so filtering stays reliable when locked.</string>
 
+    <!-- Instagram tab -->
     <string name="vip_switch_title">Ring for VIP calls</string>
     <string name="vip_switch_on_desc">Keep your phone on silent: incoming Instagram calls from VIPs will ring at full volume.</string>
     <string name="vip_switch_off_desc">Paused. Incoming VIP calls will follow your current phone volume.</string>
     <string name="vip_input_placeholder">Instagram name or username</string>
     <string name="vip_section_header">VIP whitelist (%1$d)</string>
     <string name="vip_empty_title">No VIP contacts yet</string>
-    <string name="vip_empty_desc">Add a contact manually or select one from the detected contacts when a notification arrives.</string>
+    <string name="vip_empty_desc">Add a contact manually or select one from the detected contacts above.</string>
 
     <string name="blacklist_switch_title">Mute blacklisted accounts</string>
     <string name="blacklist_switch_on_desc">Automatically dismisses all Instagram notifications (messages, calls, activity) from these accounts.</string>
     <string name="blacklist_switch_off_desc">Paused. Notifications from blacklisted accounts will not be hidden.</string>
     <string name="blacklist_input_placeholder">Account name to mute</string>
-    <string name="blacklist_section_header">Blocked notifications (%1$d)</string>
+    <string name="blacklist_section_header">Blocked accounts (%1$d)</string>
     <string name="blacklist_empty_title">Blacklist is empty</string>
     <string name="blacklist_empty_desc">Add any Instagram account whose notifications you no longer want to receive.</string>
 
+    <!-- Phone tab -->
+    <string name="phone_vip_switch_title">Ring for VIP phone calls</string>
+    <string name="phone_vip_switch_on_desc">Keep your phone on silent: incoming cellular calls from VIPs will ring at full volume.</string>
+    <string name="phone_vip_switch_off_desc">Paused. Incoming phone calls will follow your current phone volume.</string>
+    <string name="phone_vip_input_placeholder">Contact name or phone number</string>
+    <string name="phone_vip_empty_desc">Enter a name or number, pick a contact from your address book, or add a recent caller.</string>
+
+    <string name="phone_blacklist_switch_title">Silence unwanted phone calls</string>
+    <string name="phone_blacklist_switch_on_desc">Mutes the ringer immediately and hides both incoming call and missed call notifications.</string>
+    <string name="phone_blacklist_switch_off_desc">Paused. Blocked phone numbers and prefixes will ring normally.</string>
+    <string name="phone_blacklist_input_placeholder">Exact name or number to block</string>
+    <string name="phone_blacklist_section_header">Blocked numbers &amp; contacts (%1$d)</string>
+    <string name="phone_blacklist_empty_desc">Add specific numbers or contacts here, or block entire number ranges by prefix above.</string>
+    <string name="phone_pick_contact">Pick from contacts</string>
+
+    <!-- Phone Prefix Blocking (0X / 0X XX) -->
+    <string name="prefix_card_title">Block by number prefix (0X, 0X XX…)</string>
+    <string name="prefix_card_desc">Silences calls and hides missed-call notifications for numbers starting with these digits (VIP contacts remain allowed).</string>
+    <string name="prefix_input_placeholder">e.g. 01 62, 09 48, 04…</string>
+    <string name="prefix_empty_note">No prefix added yet.</string>
+    <string name="error_invalid_prefix">Enter at least 2 digits (e.g. 09 or 01 62).</string>
+    <string name="error_duplicate_prefix">This prefix is already blocked.</string>
+
+    <!-- Detected contacts & actions -->
     <string name="detected_section_title">Recently detected on Instagram</string>
+    <string name="detected_phone_section_title">Recent phone callers</string>
     <string name="detected_clear">Clear</string>
     <string name="detected_empty">Incoming Instagram contacts appear here automatically for one-tap addition.</string>
+    <string name="detected_phone_empty">Incoming phone callers appear here automatically for one-tap addition.</string>
     <string name="action_add">Add</string>
     <string name="action_add_vip">+ VIP</string>
     <string name="action_add_blacklist">Block</string>
     <string name="action_remove">Remove</string>
     <string name="badge_in_vip">VIP</string>
     <string name="badge_in_blacklist">Blocked</string>
-    <string name="error_empty_input">Enter a name or username.</string>
+    <string name="error_empty_input">Enter a name or number.</string>
     <string name="error_already_vip">Already in your VIP list.</string>
     <string name="error_already_blacklisted">Already in your blacklist.</string>
 
+    <!-- Tutorial / Onboarding -->
     <string name="tutorial_skip">Skip</string>
     <string name="tutorial_back">Back</string>
     <string name="tutorial_next">Next</string>
     <string name="tutorial_finish">Get started</string>
     <string name="tutorial_step_indicator">Step %1$d of %2$d</string>
 
-    <string name="tutorial_s1_title">Selective silence for Instagram</string>
-    <string name="tutorial_s1_body">Leave your phone on silent or Do Not Disturb. SilentVIP lets important Instagram calls ring through while hiding unwanted notifications—entirely offline.</string>
+    <string name="tutorial_s1_title">Selective silence: Phone &amp; Instagram</string>
+    <string name="tutorial_s1_body">Leave your phone on silent. SilentVIP lets VIP calls ring through and silences unwanted notifications and spam prefixes—100% offline.</string>
 
     <string name="tutorial_s2_title">Two quick permissions</string>
-    <string name="tutorial_s2_body">Grant notification access to identify the sender locally, and Do Not Disturb access to adjust ringer volume during a VIP call.</string>
+    <string name="tutorial_s2_body">Grant notification access to identify callers locally, and Do Not Disturb access to unmute VIP calls or silence blocked ones.</string>
 
-    <string name="tutorial_s3_title">VIP whitelist &amp; Blacklist</string>
-    <string name="tutorial_s3_body">Use VIP Calls for close contacts who can wake your phone, and Blacklist to silently dismiss every message or call from specific accounts.</string>
-    <string name="tutorial_s3_vip_hint">VIP Calls: rings at max volume even in silent mode, then mutes back automatically.</string>
-    <string name="tutorial_s3_block_hint">Blacklist: removes notifications from chosen accounts before they interrupt you.</string>
+    <string name="tutorial_s3_title">Two independent spaces</string>
+    <string name="tutorial_s3_body">Configure Instagram and Phone calls separately from the home menu, each with its own VIP whitelist and blacklist.</string>
+    <string name="tutorial_s3_vip_hint">VIP Calls: rings at max volume even in silent mode, then restores silent mode automatically.</string>
+    <string name="tutorial_s3_block_hint">Blacklist &amp; 0X prefixes: hides Instagram notifications and mutes unwanted phone calls (including 0X / 0X XX prefixes and missed-call alerts).</string>
 
-    <string name="tutorial_s4_title">Smart contact matching</string>
-    <string name="tutorial_s4_body">Type a name or username (spaces, accents, and multi-account prefixes like \"MyAccount : Contact\" are handled automatically), or add contacts in one tap as soon as they message you.</string>
+    <string name="tutorial_s4_title">Smart matching</string>
+    <string name="tutorial_s4_body">Spaces, accents, international prefixes (+33 / 0X), and Instagram multi-account titles (\"MyAccount : Contact\") are recognized automatically.</string>
 
+    <!-- About & Privacy dialog -->
     <string name="about_title">About &amp; Privacy</string>
-    <string name="about_body_offline">SilentVIP operates 100% locally on your phone and declares no INTERNET permission. Your lists and notifications never leave your device.</string>
+    <string name="about_body_offline">SilentVIP operates 100% locally on your phone and declares no INTERNET, READ_CALL_LOG, or READ_CONTACTS permissions. Your data never leaves your device.</string>
     <string name="about_body_disclaimer">Independent utility: SilentVIP is not affiliated with, endorsed, or sponsored by Instagram or Meta Platforms, Inc.</string>
     <string name="about_privacy_policy">Privacy policy</string>
     <string name="action_close">Close</string>

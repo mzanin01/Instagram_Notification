@@ -1,5 +1,13 @@
 package com.mzanin01.silentvip.ui
 
+import android.app.Activity
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.provider.ContactsContract
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -7,6 +15,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -54,8 +64,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -66,8 +78,14 @@ import com.mzanin01.silentvip.util.BatteryGuide
 import com.mzanin01.silentvip.util.ContactMatcher
 import com.mzanin01.silentvip.util.LocaleHelper
 import com.mzanin01.silentvip.util.PermissionHelper
+import com.mzanin01.silentvip.util.PhoneMatcher
 
 private const val PRIVACY_POLICY_URL = "https://mzanin01.github.io/SilentVip-Pricacy/"
+
+private const val DEST_HOME = 0
+private const val DEST_INSTAGRAM = 1
+private const val DEST_PHONE = 2
+
 private const val TAB_VIP = 0
 private const val TAB_BLACKLIST = 1
 
@@ -82,20 +100,33 @@ fun MainScreen(
 ) {
     val context = LocalContext.current
 
+    // Instagram state
     val isFilteringEnabled by vipPreferences.isFilteringEnabled.collectAsStateWithLifecycle()
     val isBlacklistEnabled by vipPreferences.isBlacklistEnabled.collectAsStateWithLifecycle()
     val vipContacts by vipPreferences.vipContacts.collectAsStateWithLifecycle()
     val blacklistedContacts by vipPreferences.blacklistedContacts.collectAsStateWithLifecycle()
     val recentContacts by vipPreferences.recentContacts.collectAsStateWithLifecycle()
-    val hasCompletedTutorial by vipPreferences.hasCompletedTutorial.collectAsStateWithLifecycle()
 
+    // Phone state
+    val isPhoneVipEnabled by vipPreferences.isPhoneVipEnabled.collectAsStateWithLifecycle()
+    val isPhoneBlacklistEnabled by vipPreferences.isPhoneBlacklistEnabled.collectAsStateWithLifecycle()
+    val phoneVipContacts by vipPreferences.phoneVipContacts.collectAsStateWithLifecycle()
+    val phoneBlacklistedContacts by vipPreferences.phoneBlacklistedContacts.collectAsStateWithLifecycle()
+    val phoneBlockedPrefixes by vipPreferences.phoneBlockedPrefixes.collectAsStateWithLifecycle()
+    val recentPhoneCallers by vipPreferences.recentPhoneCallers.collectAsStateWithLifecycle()
+
+    val hasCompletedTutorial by vipPreferences.hasCompletedTutorial.collectAsStateWithLifecycle()
     val batteryGuide = remember { PermissionHelper.getBatteryGuideForCurrentDevice() }
 
+    var currentDestination by rememberSaveable { mutableIntStateOf(DEST_HOME) }
     var showTutorialManual by rememberSaveable { mutableStateOf(false) }
     var showLanguageDialog by rememberSaveable { mutableStateOf(false) }
     var showAboutDialog by rememberSaveable { mutableStateOf(false) }
     var batteryCardDismissed by rememberSaveable { mutableStateOf(false) }
-    var selectedTab by rememberSaveable { mutableIntStateOf(TAB_VIP) }
+
+    BackHandler(enabled = currentDestination != DEST_HOME && !showTutorialManual) {
+        currentDestination = DEST_HOME
+    }
 
     if (!hasCompletedTutorial || showTutorialManual) {
         TutorialScreen(
@@ -123,27 +154,55 @@ fun MainScreen(
                     containerColor = MaterialTheme.colorScheme.background,
                     titleContentColor = MaterialTheme.colorScheme.onBackground
                 ),
+                navigationIcon = {
+                    if (currentDestination != DEST_HOME) {
+                        IconButton(onClick = { currentDestination = DEST_HOME }) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_arrow_back),
+                                contentDescription = stringResource(R.string.action_back),
+                                tint = MaterialTheme.colorScheme.onBackground,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+                    }
+                },
                 title = {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Surface(
-                            shape = RoundedCornerShape(8.dp),
-                            color = Color(0xFF161B24),
-                            modifier = Modifier.size(28.dp)
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    painter = painterResource(R.drawable.ic_bell_ring),
-                                    contentDescription = null,
-                                    tint = Color(0xFFE09F3E),
-                                    modifier = Modifier.size(16.dp)
+                    when (currentDestination) {
+                        DEST_INSTAGRAM -> {
+                            Text(
+                                text = stringResource(R.string.home_instagram_title),
+                                style = MaterialTheme.typography.titleLarge
+                            )
+                        }
+                        DEST_PHONE -> {
+                            Text(
+                                text = stringResource(R.string.home_phone_title),
+                                style = MaterialTheme.typography.titleLarge
+                            )
+                        }
+                        else -> {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Surface(
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = Color(0xFF161B24),
+                                    modifier = Modifier.size(28.dp)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            painter = painterResource(R.drawable.ic_bell_ring),
+                                            contentDescription = null,
+                                            tint = Color(0xFFE09F3E),
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    }
+                                }
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Text(
+                                    text = stringResource(R.string.app_name),
+                                    style = MaterialTheme.typography.titleLarge
                                 )
                             }
                         }
-                        Spacer(modifier = Modifier.width(10.dp))
-                        Text(
-                            text = stringResource(R.string.app_name),
-                            style = MaterialTheme.typography.titleLarge
-                        )
                     }
                 },
                 actions = {
@@ -175,44 +234,100 @@ fun MainScreen(
             )
         }
     ) { innerPadding ->
-        DashboardBody(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .imePadding(),
-            selectedTab = selectedTab,
-            onSelectTab = { selectedTab = it },
-            isNotificationAccessGranted = isNotificationAccessGranted,
-            isDndAccessGranted = isDndAccessGranted,
-            isBatteryUnrestricted = isBatteryUnrestricted,
-            batteryCardDismissed = batteryCardDismissed,
-            onDismissBatteryCard = { batteryCardDismissed = true },
-            batteryGuide = batteryGuide,
-            isFilteringEnabled = isFilteringEnabled,
-            isBlacklistEnabled = isBlacklistEnabled,
-            vipContacts = vipContacts,
-            blacklistedContacts = blacklistedContacts,
-            recentContacts = recentContacts,
-            onToggleFiltering = { vipPreferences.setFilteringEnabled(it) },
-            onToggleBlacklist = { vipPreferences.setBlacklistEnabled(it) },
-            onAddVip = { vipPreferences.addVipContact(it) },
-            onRemoveVip = { vipPreferences.removeVipContact(it) },
-            onAddBlacklist = { vipPreferences.addBlacklistedContact(it) },
-            onRemoveBlacklist = { vipPreferences.removeBlacklistedContact(it) },
-            onClearRecent = { vipPreferences.clearRecentContacts() },
-            onOpenNotificationSettings = {
-                PermissionHelper.openNotificationListenerSettings(context)
-            },
-            onOpenDndSettings = {
-                PermissionHelper.openDndAccessSettings(context)
-            },
-            onOpenBatterySettings = {
-                PermissionHelper.openAppDetailsSettings(context)
-            },
-            onOpenAutostart = {
-                PermissionHelper.openXiaomiAutostartSettings(context)
+        val contentModifier = Modifier
+            .fillMaxSize()
+            .padding(innerPadding)
+            .imePadding()
+
+        when (currentDestination) {
+            DEST_HOME -> {
+                HomeMenuContent(
+                    modifier = contentModifier,
+                    isNotificationAccessGranted = isNotificationAccessGranted,
+                    isDndAccessGranted = isDndAccessGranted,
+                    isBatteryUnrestricted = isBatteryUnrestricted,
+                    batteryCardDismissed = batteryCardDismissed,
+                    onDismissBatteryCard = { batteryCardDismissed = true },
+                    batteryGuide = batteryGuide,
+                    instagramActive = isFilteringEnabled || isBlacklistEnabled,
+                    instagramVipCount = vipContacts.size,
+                    instagramBlockedCount = blacklistedContacts.size,
+                    phoneActive = isPhoneVipEnabled || isPhoneBlacklistEnabled,
+                    phoneVipCount = phoneVipContacts.size,
+                    phoneBlockedCount = phoneBlacklistedContacts.size,
+                    phonePrefixCount = phoneBlockedPrefixes.size,
+                    onOpenInstagram = { currentDestination = DEST_INSTAGRAM },
+                    onOpenPhone = { currentDestination = DEST_PHONE },
+                    onOpenNotificationSettings = {
+                        PermissionHelper.openNotificationListenerSettings(context)
+                    },
+                    onOpenDndSettings = {
+                        PermissionHelper.openDndAccessSettings(context)
+                    },
+                    onOpenBatterySettings = {
+                        PermissionHelper.openAppDetailsSettings(context)
+                    },
+                    onOpenAutostart = {
+                        PermissionHelper.openXiaomiAutostartSettings(context)
+                    }
+                )
             }
-        )
+
+            DEST_INSTAGRAM -> {
+                InstagramChannelContent(
+                    modifier = contentModifier,
+                    isNotificationAccessGranted = isNotificationAccessGranted,
+                    isDndAccessGranted = isDndAccessGranted,
+                    isFilteringEnabled = isFilteringEnabled,
+                    isBlacklistEnabled = isBlacklistEnabled,
+                    vipContacts = vipContacts,
+                    blacklistedContacts = blacklistedContacts,
+                    recentContacts = recentContacts,
+                    onToggleFiltering = { vipPreferences.setFilteringEnabled(it) },
+                    onToggleBlacklist = { vipPreferences.setBlacklistEnabled(it) },
+                    onAddVip = { vipPreferences.addVipContact(it) },
+                    onRemoveVip = { vipPreferences.removeVipContact(it) },
+                    onAddBlacklist = { vipPreferences.addBlacklistedContact(it) },
+                    onRemoveBlacklist = { vipPreferences.removeBlacklistedContact(it) },
+                    onClearRecent = { vipPreferences.clearRecentContacts() },
+                    onOpenNotificationSettings = {
+                        PermissionHelper.openNotificationListenerSettings(context)
+                    },
+                    onOpenDndSettings = {
+                        PermissionHelper.openDndAccessSettings(context)
+                    }
+                )
+            }
+
+            DEST_PHONE -> {
+                PhoneChannelContent(
+                    modifier = contentModifier,
+                    isNotificationAccessGranted = isNotificationAccessGranted,
+                    isDndAccessGranted = isDndAccessGranted,
+                    isPhoneVipEnabled = isPhoneVipEnabled,
+                    isPhoneBlacklistEnabled = isPhoneBlacklistEnabled,
+                    phoneVipContacts = phoneVipContacts,
+                    phoneBlacklistedContacts = phoneBlacklistedContacts,
+                    phoneBlockedPrefixes = phoneBlockedPrefixes,
+                    recentPhoneCallers = recentPhoneCallers,
+                    onTogglePhoneVip = { vipPreferences.setPhoneVipEnabled(it) },
+                    onTogglePhoneBlacklist = { vipPreferences.setPhoneBlacklistEnabled(it) },
+                    onAddPhoneVip = { vipPreferences.addPhoneVipContact(it) },
+                    onRemovePhoneVip = { vipPreferences.removePhoneVipContact(it) },
+                    onAddPhoneBlacklist = { vipPreferences.addPhoneBlacklistedContact(it) },
+                    onRemovePhoneBlacklist = { vipPreferences.removePhoneBlacklistedContact(it) },
+                    onAddBlockedPrefix = { vipPreferences.addPhoneBlockedPrefix(it) },
+                    onRemoveBlockedPrefix = { vipPreferences.removePhoneBlockedPrefix(it) },
+                    onClearRecentPhoneCallers = { vipPreferences.clearRecentPhoneCallers() },
+                    onOpenNotificationSettings = {
+                        PermissionHelper.openNotificationListenerSettings(context)
+                    },
+                    onOpenDndSettings = {
+                        PermissionHelper.openDndAccessSettings(context)
+                    }
+                )
+            }
+        }
     }
 
     if (showLanguageDialog) {
@@ -237,17 +352,204 @@ fun MainScreen(
     }
 }
 
+// --- Home Menu Screen ---
+
 @Composable
-private fun DashboardBody(
+private fun HomeMenuContent(
     modifier: Modifier = Modifier,
-    selectedTab: Int,
-    onSelectTab: (Int) -> Unit,
     isNotificationAccessGranted: Boolean,
     isDndAccessGranted: Boolean,
     isBatteryUnrestricted: Boolean,
     batteryCardDismissed: Boolean,
     onDismissBatteryCard: () -> Unit,
     batteryGuide: BatteryGuide,
+    instagramActive: Boolean,
+    instagramVipCount: Int,
+    instagramBlockedCount: Int,
+    phoneActive: Boolean,
+    phoneVipCount: Int,
+    phoneBlockedCount: Int,
+    phonePrefixCount: Int,
+    onOpenInstagram: () -> Unit,
+    onOpenPhone: () -> Unit,
+    onOpenNotificationSettings: () -> Unit,
+    onOpenDndSettings: () -> Unit,
+    onOpenBatterySettings: () -> Unit,
+    onOpenAutostart: () -> Unit
+) {
+    val allCorePermissionsGranted = isNotificationAccessGranted && isDndAccessGranted
+
+    LazyColumn(
+        modifier = modifier,
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        if (!allCorePermissionsGranted) {
+            item {
+                MissingPermissionsSection(
+                    isNotificationAccessGranted = isNotificationAccessGranted,
+                    isDndAccessGranted = isDndAccessGranted,
+                    onOpenNotificationSettings = onOpenNotificationSettings,
+                    onOpenDndSettings = onOpenDndSettings
+                )
+            }
+        }
+
+        if (allCorePermissionsGranted && !isBatteryUnrestricted && !batteryCardDismissed) {
+            item {
+                BatteryReliabilityCard(
+                    batteryGuide = batteryGuide,
+                    onOpenBatterySettings = onOpenBatterySettings,
+                    onOpenAutostart = onOpenAutostart,
+                    onDismiss = onDismissBatteryCard
+                )
+            }
+        }
+
+        item {
+            Text(
+                text = stringResource(R.string.home_section_title),
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 2.dp, top = 4.dp)
+            )
+        }
+
+        item {
+            ChannelMenuCard(
+                iconRes = R.drawable.ic_phone,
+                title = stringResource(R.string.home_phone_title),
+                subtitle = stringResource(R.string.home_phone_subtitle),
+                summary = stringResource(
+                    R.string.home_summary_phone,
+                    phoneVipCount,
+                    phoneBlockedCount,
+                    phonePrefixCount
+                ),
+                isActive = phoneActive,
+                onClick = onOpenPhone
+            )
+        }
+
+        item {
+            ChannelMenuCard(
+                iconRes = R.drawable.ic_chat_social,
+                title = stringResource(R.string.home_instagram_title),
+                subtitle = stringResource(R.string.home_instagram_subtitle),
+                summary = stringResource(
+                    R.string.home_summary_instagram,
+                    instagramVipCount,
+                    instagramBlockedCount
+                ),
+                isActive = instagramActive,
+                onClick = onOpenInstagram
+            )
+        }
+    }
+}
+
+@Composable
+private fun ChannelMenuCard(
+    @DrawableRes iconRes: Int,
+    title: String,
+    subtitle: String,
+    summary: String,
+    isActive: Boolean,
+    onClick: () -> Unit
+) {
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .clickable(onClick = onClick)
+    ) {
+        Column(modifier = Modifier.padding(18.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .size(42.dp)
+                        .clip(RoundedCornerShape(11.dp))
+                        .background(MaterialTheme.colorScheme.primaryContainer)
+                ) {
+                    Icon(
+                        painter = painterResource(iconRes),
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.size(21.dp)
+                    )
+                }
+                Spacer(modifier = Modifier.width(14.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = title,
+                            style = MaterialTheme.typography.titleLarge,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        StatusPill(
+                            text = if (isActive) {
+                                stringResource(R.string.home_status_active)
+                            } else {
+                                stringResource(R.string.home_status_paused)
+                            },
+                            containerColor = if (isActive) {
+                                MaterialTheme.colorScheme.primaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.surfaceVariant
+                            },
+                            contentColor = if (isActive) {
+                                MaterialTheme.colorScheme.onPrimaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            }
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Spacer(modifier = Modifier.width(8.dp))
+                Icon(
+                    painter = painterResource(R.drawable.ic_chevron_right),
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+
+            Spacer(modifier = Modifier.height(14.dp))
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            Spacer(modifier = Modifier.height(10.dp))
+
+            Text(
+                text = summary,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+// --- Instagram Channel Screen ---
+
+@Composable
+private fun InstagramChannelContent(
+    modifier: Modifier = Modifier,
+    isNotificationAccessGranted: Boolean,
+    isDndAccessGranted: Boolean,
     isFilteringEnabled: Boolean,
     isBlacklistEnabled: Boolean,
     vipContacts: List<String>,
@@ -261,10 +563,9 @@ private fun DashboardBody(
     onRemoveBlacklist: (String) -> Unit,
     onClearRecent: () -> Unit,
     onOpenNotificationSettings: () -> Unit,
-    onOpenDndSettings: () -> Unit,
-    onOpenBatterySettings: () -> Unit,
-    onOpenAutostart: () -> Unit
+    onOpenDndSettings: () -> Unit
 ) {
+    var selectedTab by rememberSaveable { mutableIntStateOf(TAB_VIP) }
     var manualInput by rememberSaveable { mutableStateOf("") }
     var inputErrorType by rememberSaveable { mutableIntStateOf(0) }
 
@@ -317,7 +618,7 @@ private fun DashboardBody(
                 vipCount = vipContacts.size,
                 blacklistCount = blacklistedContacts.size,
                 onSelectTab = { newTab ->
-                    onSelectTab(newTab)
+                    selectedTab = newTab
                     inputErrorType = 0
                 }
             )
@@ -353,22 +654,13 @@ private fun DashboardBody(
             }
         }
 
-        if (allCorePermissionsGranted && !isBatteryUnrestricted && !batteryCardDismissed) {
-            item {
-                BatteryReliabilityCard(
-                    batteryGuide = batteryGuide,
-                    onOpenBatterySettings = onOpenBatterySettings,
-                    onOpenAutostart = onOpenAutostart,
-                    onDismiss = onDismissBatteryCard
-                )
-            }
-        }
-
         item {
             DetectedContactsCard(
-                recentContacts = recentContacts,
-                vipContacts = vipContacts,
-                blacklistedContacts = blacklistedContacts,
+                sectionTitle = stringResource(R.string.detected_section_title),
+                emptyMessage = stringResource(R.string.detected_empty),
+                recentItems = recentContacts,
+                isInVip = { candidate -> vipContacts.any { ContactMatcher.matches(candidate, it) } },
+                isInBlacklist = { candidate -> blacklistedContacts.any { ContactMatcher.matches(candidate, it) } },
                 onAddVip = onAddVip,
                 onAddBlacklist = onAddBlacklist,
                 onClearRecent = onClearRecent
@@ -376,63 +668,21 @@ private fun DashboardBody(
         }
 
         item {
-            Column(modifier = Modifier.fillMaxWidth()) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    OutlinedTextField(
-                        value = manualInput,
-                        onValueChange = {
-                            manualInput = it
-                            if (inputErrorType != 0) inputErrorType = 0
-                        },
-                        placeholder = {
-                            Text(
-                                text = if (isVipTab) {
-                                    stringResource(R.string.vip_input_placeholder)
-                                } else {
-                                    stringResource(R.string.blacklist_input_placeholder)
-                                },
-                                style = MaterialTheme.typography.bodyMedium
-                            )
-                        },
-                        singleLine = true,
-                        shape = RoundedCornerShape(12.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedContainerColor = MaterialTheme.colorScheme.surface,
-                            unfocusedContainerColor = MaterialTheme.colorScheme.surface,
-                            unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant
-                        ),
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                        keyboardActions = KeyboardActions(onDone = { submitContact() }),
-                        modifier = Modifier.weight(1f)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Button(
-                        onClick = submitContact,
-                        shape = RoundedCornerShape(12.dp),
-                        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 15.dp)
-                    ) {
-                        Text(text = stringResource(R.string.action_add))
-                    }
-                }
-
-                if (inputErrorType != 0) {
-                    val errorMsg = when (inputErrorType) {
-                        1 -> stringResource(R.string.error_empty_input)
-                        2 -> stringResource(R.string.error_already_vip)
-                        else -> stringResource(R.string.error_already_blacklisted)
-                    }
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text(
-                        text = errorMsg,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.padding(start = 4.dp)
-                    )
-                }
-            }
+            ManualAddField(
+                value = manualInput,
+                onValueChange = {
+                    manualInput = it
+                    if (inputErrorType != 0) inputErrorType = 0
+                },
+                placeholder = if (isVipTab) {
+                    stringResource(R.string.vip_input_placeholder)
+                } else {
+                    stringResource(R.string.blacklist_input_placeholder)
+                },
+                inputErrorType = inputErrorType,
+                onSubmit = submitContact,
+                onPickContact = null
+            )
         }
 
         item {
@@ -467,7 +717,7 @@ private fun DashboardBody(
         } else {
             items(
                 items = activeContacts,
-                key = { "${selectedTab}_${it.lowercase()}" }
+                key = { "ig_${selectedTab}_${it.lowercase()}" }
             ) { contact ->
                 ContactRowCard(
                     contact = contact,
@@ -479,8 +729,494 @@ private fun DashboardBody(
             }
         }
 
+        item { Spacer(modifier = Modifier.height(12.dp)) }
+    }
+}
+
+// --- Phone Calls Channel Screen ---
+
+@Composable
+private fun PhoneChannelContent(
+    modifier: Modifier = Modifier,
+    isNotificationAccessGranted: Boolean,
+    isDndAccessGranted: Boolean,
+    isPhoneVipEnabled: Boolean,
+    isPhoneBlacklistEnabled: Boolean,
+    phoneVipContacts: List<String>,
+    phoneBlacklistedContacts: List<String>,
+    phoneBlockedPrefixes: List<String>,
+    recentPhoneCallers: List<String>,
+    onTogglePhoneVip: (Boolean) -> Unit,
+    onTogglePhoneBlacklist: (Boolean) -> Unit,
+    onAddPhoneVip: (String) -> Boolean,
+    onRemovePhoneVip: (String) -> Unit,
+    onAddPhoneBlacklist: (String) -> Boolean,
+    onRemovePhoneBlacklist: (String) -> Unit,
+    onAddBlockedPrefix: (String) -> VipPreferences.AddPrefixResult,
+    onRemoveBlockedPrefix: (String) -> Unit,
+    onClearRecentPhoneCallers: () -> Unit,
+    onOpenNotificationSettings: () -> Unit,
+    onOpenDndSettings: () -> Unit
+) {
+    val context = LocalContext.current
+
+    var selectedTab by rememberSaveable { mutableIntStateOf(TAB_VIP) }
+    var manualInput by rememberSaveable { mutableStateOf("") }
+    var inputErrorType by rememberSaveable { mutableIntStateOf(0) }
+
+    val isVipTab = selectedTab == TAB_VIP
+    val activeContacts = if (isVipTab) phoneVipContacts else phoneBlacklistedContacts
+    val allCorePermissionsGranted = isNotificationAccessGranted && isDndAccessGranted
+
+    // System Contact Picker (requires zero permissions in AndroidManifest)
+    val contactPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            val uri = result.data?.data ?: return@rememberLauncherForActivityResult
+            val picked = queryPickedPhoneContact(context, uri) ?: return@rememberLauncherForActivityResult
+            val added = if (isVipTab) onAddPhoneVip(picked) else onAddPhoneBlacklist(picked)
+            inputErrorType = when {
+                added -> 0
+                isVipTab -> 2
+                else -> 3
+            }
+        }
+    }
+
+    val launchContactPicker = {
+        val intent = Intent(Intent.ACTION_PICK, ContactsContract.CommonDataKinds.Phone.CONTENT_URI)
+        runCatching { contactPickerLauncher.launch(intent) }
+        Unit
+    }
+
+    val submitContact = {
+        val trimmed = ContactMatcher.cleanForDisplay(manualInput)
+        when {
+            trimmed.isEmpty() -> inputErrorType = 1
+            isVipTab -> {
+                if (onAddPhoneVip(trimmed)) {
+                    manualInput = ""
+                    inputErrorType = 0
+                } else {
+                    inputErrorType = 2
+                }
+            }
+            else -> {
+                if (onAddPhoneBlacklist(trimmed)) {
+                    manualInput = ""
+                    inputErrorType = 0
+                } else {
+                    inputErrorType = 3
+                }
+            }
+        }
+    }
+
+    LazyColumn(
+        modifier = modifier,
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        if (!allCorePermissionsGranted) {
+            item {
+                MissingPermissionsSection(
+                    isNotificationAccessGranted = isNotificationAccessGranted,
+                    isDndAccessGranted = isDndAccessGranted,
+                    onOpenNotificationSettings = onOpenNotificationSettings,
+                    onOpenDndSettings = onOpenDndSettings
+                )
+            }
+        }
+
         item {
+            SegmentedModeTabs(
+                selectedTab = selectedTab,
+                vipCount = phoneVipContacts.size,
+                blacklistCount = phoneBlacklistedContacts.size + phoneBlockedPrefixes.size,
+                onSelectTab = { newTab ->
+                    selectedTab = newTab
+                    inputErrorType = 0
+                }
+            )
+        }
+
+        item {
+            if (isVipTab) {
+                ModeSwitchCard(
+                    iconRes = R.drawable.ic_bell_ring,
+                    accentColor = MaterialTheme.colorScheme.secondary,
+                    title = stringResource(R.string.phone_vip_switch_title),
+                    description = if (isPhoneVipEnabled) {
+                        stringResource(R.string.phone_vip_switch_on_desc)
+                    } else {
+                        stringResource(R.string.phone_vip_switch_off_desc)
+                    },
+                    checked = isPhoneVipEnabled,
+                    onCheckedChange = onTogglePhoneVip
+                )
+            } else {
+                ModeSwitchCard(
+                    iconRes = R.drawable.ic_bell_off,
+                    accentColor = MaterialTheme.colorScheme.error,
+                    title = stringResource(R.string.phone_blacklist_switch_title),
+                    description = if (isPhoneBlacklistEnabled) {
+                        stringResource(R.string.phone_blacklist_switch_on_desc)
+                    } else {
+                        stringResource(R.string.phone_blacklist_switch_off_desc)
+                    },
+                    checked = isPhoneBlacklistEnabled,
+                    onCheckedChange = onTogglePhoneBlacklist
+                )
+            }
+        }
+
+        // Dedicated 0X / 0X XX Prefix Blocker Card on Blacklist tab
+        if (!isVipTab) {
+            item {
+                PhonePrefixBlockerCard(
+                    blockedPrefixes = phoneBlockedPrefixes,
+                    onAddPrefix = onAddBlockedPrefix,
+                    onRemovePrefix = onRemoveBlockedPrefix
+                )
+            }
+        }
+
+        item {
+            DetectedContactsCard(
+                sectionTitle = stringResource(R.string.detected_phone_section_title),
+                emptyMessage = stringResource(R.string.detected_phone_empty),
+                recentItems = recentPhoneCallers,
+                isInVip = { candidate ->
+                    PhoneMatcher.matchesAnyPhoneEntry(listOf(candidate), phoneVipContacts)
+                },
+                isInBlacklist = { candidate ->
+                    PhoneMatcher.matchesAnyPhoneEntry(listOf(candidate), phoneBlacklistedContacts) ||
+                        PhoneMatcher.matchesAnyPrefix(listOf(candidate), phoneBlockedPrefixes)
+                },
+                onAddVip = onAddPhoneVip,
+                onAddBlacklist = onAddPhoneBlacklist,
+                onClearRecent = onClearRecentPhoneCallers
+            )
+        }
+
+        item {
+            ManualAddField(
+                value = manualInput,
+                onValueChange = {
+                    manualInput = it
+                    if (inputErrorType != 0) inputErrorType = 0
+                },
+                placeholder = if (isVipTab) {
+                    stringResource(R.string.phone_vip_input_placeholder)
+                } else {
+                    stringResource(R.string.phone_blacklist_input_placeholder)
+                },
+                inputErrorType = inputErrorType,
+                onSubmit = submitContact,
+                onPickContact = launchContactPicker
+            )
+        }
+
+        item {
+            Text(
+                text = if (isVipTab) {
+                    stringResource(R.string.vip_section_header, phoneVipContacts.size)
+                } else {
+                    stringResource(R.string.phone_blacklist_section_header, phoneBlacklistedContacts.size)
+                },
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 4.dp, start = 2.dp)
+            )
+        }
+
+        if (activeContacts.isEmpty()) {
+            item {
+                EmptyListCard(
+                    iconRes = if (isVipTab) R.drawable.ic_phone else R.drawable.ic_bell_off,
+                    title = if (isVipTab) {
+                        stringResource(R.string.vip_empty_title)
+                    } else {
+                        stringResource(R.string.blacklist_empty_title)
+                    },
+                    description = if (isVipTab) {
+                        stringResource(R.string.phone_vip_empty_desc)
+                    } else {
+                        stringResource(R.string.phone_blacklist_empty_desc)
+                    }
+                )
+            }
+        } else {
+            items(
+                items = activeContacts,
+                key = { "ph_${selectedTab}_${it.lowercase()}" }
+            ) { contact ->
+                ContactRowCard(
+                    contact = contact,
+                    isBlacklist = !isVipTab,
+                    onRemove = {
+                        if (isVipTab) onRemovePhoneVip(contact) else onRemovePhoneBlacklist(contact)
+                    }
+                )
+            }
+        }
+
+        item { Spacer(modifier = Modifier.height(12.dp)) }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun PhonePrefixBlockerCard(
+    blockedPrefixes: List<String>,
+    onAddPrefix: (String) -> VipPreferences.AddPrefixResult,
+    onRemovePrefix: (String) -> Unit
+) {
+    var prefixInput by rememberSaveable { mutableStateOf("") }
+    var prefixErrorType by rememberSaveable { mutableIntStateOf(0) } // 0=none, 1=invalid, 2=duplicate
+
+    val submitPrefix = {
+        when (onAddPrefix(prefixInput)) {
+            VipPreferences.AddPrefixResult.ADDED -> {
+                prefixInput = ""
+                prefixErrorType = 0
+            }
+            VipPreferences.AddPrefixResult.INVALID -> prefixErrorType = 1
+            VipPreferences.AddPrefixResult.DUPLICATE -> prefixErrorType = 2
+        }
+    }
+
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text(
+                text = stringResource(R.string.prefix_card_title),
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = stringResource(R.string.prefix_card_desc),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
             Spacer(modifier = Modifier.height(12.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                OutlinedTextField(
+                    value = prefixInput,
+                    onValueChange = {
+                        prefixInput = it
+                        if (prefixErrorType != 0) prefixErrorType = 0
+                    },
+                    placeholder = {
+                        Text(
+                            text = stringResource(R.string.prefix_input_placeholder),
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                    },
+                    singleLine = true,
+                    shape = RoundedCornerShape(11.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedContainerColor = MaterialTheme.colorScheme.background,
+                        unfocusedContainerColor = MaterialTheme.colorScheme.background,
+                        unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant
+                    ),
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Phone,
+                        imeAction = ImeAction.Done
+                    ),
+                    keyboardActions = KeyboardActions(onDone = { submitPrefix() }),
+                    modifier = Modifier.weight(1f)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Button(
+                    onClick = submitPrefix,
+                    shape = RoundedCornerShape(11.dp),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 15.dp)
+                ) {
+                    Text(text = stringResource(R.string.action_add))
+                }
+            }
+
+            if (prefixErrorType != 0) {
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = if (prefixErrorType == 1) {
+                        stringResource(R.string.error_invalid_prefix)
+                    } else {
+                        stringResource(R.string.error_duplicate_prefix)
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error
+                )
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            if (blockedPrefixes.isEmpty()) {
+                Text(
+                    text = stringResource(R.string.prefix_empty_note),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            } else {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    blockedPrefixes.forEach { prefix ->
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = MaterialTheme.colorScheme.errorContainer,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable { onRemovePrefix(prefix) }
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(start = 10.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "$prefix…",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontFamily = FontFamily.Monospace,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onErrorContainer
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Icon(
+                                    painter = painterResource(R.drawable.ic_close),
+                                    contentDescription = stringResource(R.string.action_remove),
+                                    tint = MaterialTheme.colorScheme.onErrorContainer,
+                                    modifier = Modifier.size(15.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun queryPickedPhoneContact(context: Context, contactUri: Uri): String? {
+    return runCatching {
+        val projection = arrayOf(
+            ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
+            ContactsContract.CommonDataKinds.Phone.NUMBER
+        )
+        context.contentResolver.query(contactUri, projection, null, null, null)?.use { cursor ->
+            if (!cursor.moveToFirst()) return@use null
+            val nameIdx = cursor.getColumnIndex(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME)
+            val numIdx = cursor.getColumnIndex(ContactsContract.CommonDataKinds.Phone.NUMBER)
+            val name = if (nameIdx >= 0) cursor.getString(nameIdx)?.let { ContactMatcher.cleanForDisplay(it) } else null
+            val number = if (numIdx >= 0) cursor.getString(numIdx)?.let { ContactMatcher.cleanForDisplay(it) } else null
+
+            when {
+                !name.isNullOrEmpty() && !number.isNullOrEmpty() && !name.equals(number, ignoreCase = true) ->
+                    "$name · $number"
+                !name.isNullOrEmpty() -> name
+                !number.isNullOrEmpty() -> number
+                else -> null
+            }
+        }
+    }.getOrNull()
+}
+
+// --- Shared Components ---
+
+@Composable
+private fun ManualAddField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String,
+    inputErrorType: Int,
+    onSubmit: () -> Unit,
+    onPickContact: (() -> Unit)?
+) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            OutlinedTextField(
+                value = value,
+                onValueChange = onValueChange,
+                placeholder = {
+                    Text(
+                        text = placeholder,
+                        style = MaterialTheme.typography.bodyMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                },
+                singleLine = true,
+                shape = RoundedCornerShape(12.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedContainerColor = MaterialTheme.colorScheme.surface,
+                    unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+                    unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant
+                ),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { onSubmit() }),
+                modifier = Modifier.weight(1f)
+            )
+
+            if (onPickContact != null) {
+                Spacer(modifier = Modifier.width(8.dp))
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    modifier = Modifier
+                        .size(52.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable(onClick = onPickContact)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_contacts),
+                            contentDescription = stringResource(R.string.phone_pick_contact),
+                            tint = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(21.dp)
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.width(8.dp))
+            Button(
+                onClick = onSubmit,
+                shape = RoundedCornerShape(12.dp),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 15.dp)
+            ) {
+                Text(text = stringResource(R.string.action_add))
+            }
+        }
+
+        if (inputErrorType != 0) {
+            val errorMsg = when (inputErrorType) {
+                1 -> stringResource(R.string.error_empty_input)
+                2 -> stringResource(R.string.error_already_vip)
+                else -> stringResource(R.string.error_already_blacklisted)
+            }
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                text = errorMsg,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.padding(start = 4.dp)
+            )
         }
     }
 }
@@ -806,9 +1542,11 @@ private fun BatteryReliabilityCard(
 
 @Composable
 private fun DetectedContactsCard(
-    recentContacts: List<String>,
-    vipContacts: List<String>,
-    blacklistedContacts: List<String>,
+    sectionTitle: String,
+    emptyMessage: String,
+    recentItems: List<String>,
+    isInVip: (String) -> Boolean,
+    isInBlacklist: (String) -> Boolean,
     onAddVip: (String) -> Boolean,
     onAddBlacklist: (String) -> Boolean,
     onClearRecent: () -> Unit
@@ -826,11 +1564,11 @@ private fun DetectedContactsCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = stringResource(R.string.detected_section_title),
+                    text = sectionTitle,
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                if (recentContacts.isNotEmpty()) {
+                if (recentItems.isNotEmpty()) {
                     Text(
                         text = stringResource(R.string.detected_clear),
                         style = MaterialTheme.typography.labelMedium,
@@ -845,21 +1583,21 @@ private fun DetectedContactsCard(
 
             Spacer(modifier = Modifier.height(8.dp))
 
-            if (recentContacts.isEmpty()) {
+            if (recentItems.isEmpty()) {
                 Text(
-                    text = stringResource(R.string.detected_empty),
+                    text = emptyMessage,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             } else {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    recentContacts.forEachIndexed { index, contact ->
+                    recentItems.forEachIndexed { index, contact ->
                         if (index > 0) {
                             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                         }
 
-                        val inVip = vipContacts.any { ContactMatcher.matches(contact, it) }
-                        val inBlacklist = blacklistedContacts.any { ContactMatcher.matches(contact, it) }
+                        val inVip = isInVip(contact)
+                        val inBlacklist = !inVip && isInBlacklist(contact)
 
                         Row(
                             modifier = Modifier
@@ -968,7 +1706,8 @@ private fun ContactRowCard(
     onRemove: () -> Unit
 ) {
     val initial = remember(contact) {
-        contact.trimStart('@').firstOrNull()?.uppercase() ?: "•"
+        val stripped = contact.trimStart('@', '+')
+        stripped.firstOrNull { it.isLetterOrDigit() }?.uppercase() ?: "#"
     }
 
     Surface(
