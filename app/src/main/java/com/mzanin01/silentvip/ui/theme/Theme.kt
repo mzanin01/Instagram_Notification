@@ -1,53 +1,85 @@
 package com.mzanin01.silentvip.ui.theme
 
 import android.app.Activity
-import android.os.Build
+import android.content.Context
+import android.content.ContextWrapper
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowCompat
 
 private val DarkColorScheme = darkColorScheme(
-    primary = Purple80,
-    secondary = PurpleGrey80,
-    tertiary = Pink80
+    primary = AmberDiscreetDark,
+    onPrimary = OnAmberDark,
+    primaryContainer = AmberContainerDark,
+    onPrimaryContainer = OnAmberContainerDark,
+    secondary = AmberDiscreetDark,
+    onSecondary = OnAmberDark,
+    secondaryContainer = RecessedDark,
+    onSecondaryContainer = TextPrimaryDark,
+    tertiary = TextSecondaryDark,
+    tertiaryContainer = RecessedDark,
+    onTertiaryContainer = TextPrimaryDark,
+    background = ObsidianBackground,
+    onBackground = TextPrimaryDark,
+    surface = SlateSurfaceDark,
+    onSurface = TextPrimaryDark,
+    surfaceVariant = RecessedDark,
+    onSurfaceVariant = TextSecondaryDark,
+    error = CrimsonDark,
+    onError = Color(0xFF2B0807),
+    errorContainer = CrimsonContainerDark,
+    onErrorContainer = OnCrimsonContainerDark,
+    outline = BorderDark,
+    outlineVariant = HairlineDark
 )
 
 private val LightColorScheme = lightColorScheme(
-    primary = Purple40,
-    secondary = PurpleGrey40,
-    tertiary = Pink40
-
-    /* Other default colors to override
-    background = Color(0xFFFFFBFE),
-    surface = Color(0xFFFFFBFE),
+    primary = SlatePrimaryLight,
     onPrimary = Color.White,
+    primaryContainer = AmberContainerLight,
+    onPrimaryContainer = OnAmberContainerLight,
+    secondary = AmberDiscreetLight,
     onSecondary = Color.White,
-    onTertiary = Color.White,
-    onBackground = Color(0xFF1C1B1F),
-    onSurface = Color(0xFF1C1B1F),
-    */
+    secondaryContainer = RecessedLight,
+    onSecondaryContainer = SlateInk,
+    tertiary = SlateSecondary,
+    tertiaryContainer = RecessedLight,
+    onTertiaryContainer = SlateInk,
+    background = PaperBackground,
+    onBackground = SlateInk,
+    surface = PureSurface,
+    onSurface = SlateInk,
+    surfaceVariant = RecessedLight,
+    onSurfaceVariant = SlateSecondary,
+    error = CrimsonLight,
+    onError = Color.White,
+    errorContainer = CrimsonContainerLight,
+    onErrorContainer = OnCrimsonContainerLight,
+    outline = BorderLight,
+    outlineVariant = HairlineLight
 )
 
 @Composable
 fun SilentVIPTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
-    // Dynamic color is available on Android 12+
-    dynamicColor: Boolean = true,
     content: @Composable () -> Unit
 ) {
-    val colorScheme = when {
-        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
-            val context = LocalContext.current
-            if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        }
+    val colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme
+    val view = LocalView.current
 
-        darkTheme -> DarkColorScheme
-        else -> LightColorScheme
+    if (!view.isInEditMode) {
+        SideEffect {
+            val window = view.context.findActivity()?.window ?: return@SideEffect
+            val controller = WindowCompat.getInsetsController(window, view)
+            controller.isAppearanceLightStatusBars = !darkTheme
+            controller.isAppearanceLightNavigationBars = !darkTheme
+        }
     }
 
     MaterialTheme(
@@ -55,4 +87,10 @@ fun SilentVIPTheme(
         typography = Typography,
         content = content
     )
+}
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
 }

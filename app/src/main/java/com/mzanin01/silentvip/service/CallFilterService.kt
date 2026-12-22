@@ -17,6 +17,7 @@ import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import android.util.Log
 import com.mzanin01.silentvip.data.VipPreferences
+import com.mzanin01.silentvip.util.ContactMatcher
 import com.mzanin01.silentvip.util.PermissionHelper
 import java.util.Collections
 
@@ -73,33 +74,45 @@ class CallFilterService : NotificationListenerService() {
 
         val notification = sbn.notification ?: return
 
-        // Ignore les notifications de résumé de groupe ("Instagram", "3 nouveaux messages")
+        // Ignore group summary notifications ("Instagram", "3 nouveaux messages")
         if ((notification.flags and Notification.FLAG_GROUP_SUMMARY) != 0) return
 
-        // Si l'utilisateur vient de décrocher un appel VIP déjà suivi, coupe la sonnerie de secours
+        // If user just answered an active VIP call, stop fallback ringtone immediately
         if (activeVipCallKeys.contains(sbn.key) && isCallAnswered()) {
             stopFallbackRingtone()
             return
         }
 
-        val callerName = extractSenderTitle(notification) ?: return
+        val isIncomingCall = isIncomingCallNotification(notification)
 
-        // 1. Auto-capture du dernier contact vu sur Instagram
-        if (!callerName.equals(GENERIC_APP_TITLE, ignoreCase = true)) {
-            vipPreferences.setLastSeenContact(callerName)
+        // Ignore transient background/progress notifications ("Envoi du message...", uploads, etc.)
+        if (!isIncomingCall && isTransientProgressOrStatusNotification(notification)) {
+            return
         }
 
-        // 2. Vérifie l'interrupteur global (On/Off)
+        val senderCandidates = extractSenderCandidates(notification)
+        if (senderCandidates.isEmpty()) return
+
+        // 1. Blacklist check: automatically hide all Instagram notifications from blocked accounts
+        if (vipPreferences.isBlacklistEnabled.value && vipPreferences.isBlacklisted(senderCandidates)) {
+            Log.d(TAG, "Notification bloquée par liste noire (${senderCandidates.first()}).")
+            suppressBlacklistedNotification(sbn, notification)
+            return
+        }
+
+        // 2. Auto-capture the clean contact name for quick 1-tap VIP / Blacklist addition
+        vipPreferences.recordDetectedContact(senderCandidates.first())
+
+        // 3. Check VIP call filtering toggle
         if (!vipPreferences.isFilteringEnabled.value) return
 
-        // 3. Vérifie s'il s'agit bien d'un appel entrant
-        if (!isIncomingCallNotification(notification)) return
+        // 4. Only trigger max ringer for incoming calls from VIP contacts
+        if (!isIncomingCall) return
 
-        // 4. Vérifie si l'appelant est dans la liste blanche VIP
-        if (vipPreferences.isVip(callerName)) {
+        if (vipPreferences.isVip(senderCandidates)) {
             val added = activeVipCallKeys.add(sbn.key)
             if (added) {
-                Log.d(TAG, "Appel VIP détecté ($callerName) -> activation sonnerie max.")
+                Log.d(TAG, "Appel VIP détecté (${senderCandidates.first()}) -> activation sonnerie max.")
                 enableMaxRinger()
                 scheduleFallbackRingtoneCheck()
             }
@@ -119,6 +132,44 @@ class CallFilterService : NotificationListenerService() {
         }
     }
 
+    private fun suppressBlacklistedNotification(
+        sbn: StatusBarNotification,
+        notification: Notification
+    ) {
+        val isOngoingOrNonClearable =
+            (notification.flags and (Notification.FLAG_ONGOING_EVENT or Notification.FLAG_NO_CLEAR)) != 0
+
+        runCatching {
+            cancelNotification(sbn.key)
+        }
+
+        if (isOngoingOrNonClearable) {
+            runCatching {
+                snoozeNotification(sbn.key, BLACKLIST_SNOOZE_DURATION_MS)
+            }
+        }
+
+        // Clean up any orphaned empty group summary left behind in the status bar
+        val targetGroupKey = sbn.groupKey
+        if (!targetGroupKey.isNullOrEmpty()) {
+            runCatching {
+                val remainingInGroup = activeNotifications?.filter { active ->
+                    active.packageName == INSTAGRAM_PACKAGE &&
+                        active.groupKey == targetGroupKey &&
+                        active.key != sbn.key
+                }.orEmpty()
+
+                if (remainingInGroup.isNotEmpty() &&
+                    remainingInGroup.all { (it.notification.flags and Notification.FLAG_GROUP_SUMMARY) != 0 }
+                ) {
+                    remainingInGroup.forEach { summary ->
+                        cancelNotification(summary.key)
+                    }
+                }
+            }
+        }
+    }
+
     private fun isIncomingCallNotification(notification: Notification): Boolean {
         val isCallCategory = notification.category == Notification.CATEGORY_CALL
         val hasFullScreenIntent = notification.fullScreenIntent != null
@@ -127,8 +178,34 @@ class CallFilterService : NotificationListenerService() {
         return isCallCategory || hasFullScreenIntent || isCallStyle
     }
 
-    private fun extractSenderTitle(notification: Notification): String? {
-        val extras = notification.extras ?: return null
+    private fun isTransientProgressOrStatusNotification(notification: Notification): Boolean {
+        val category = notification.category
+        if (category == Notification.CATEGORY_PROGRESS ||
+            category == Notification.CATEGORY_STATUS ||
+            category == Notification.CATEGORY_SERVICE ||
+            category == Notification.CATEGORY_TRANSPORT ||
+            category == Notification.CATEGORY_SYSTEM ||
+            category == Notification.CATEGORY_ERROR
+        ) {
+            return true
+        }
+
+        val extras = notification.extras
+        if (extras != null) {
+            val hasProgress = extras.getInt(Notification.EXTRA_PROGRESS_MAX, 0) > 0 ||
+                extras.getBoolean(Notification.EXTRA_PROGRESS_INDETERMINATE, false)
+            if (hasProgress) return true
+        }
+
+        if ((notification.flags and Notification.FLAG_ONGOING_EVENT) != 0) {
+            return true
+        }
+
+        return false
+    }
+
+    private fun extractSenderCandidates(notification: Notification): List<String> {
+        val extras = notification.extras ?: return emptyList()
 
         val callPersonName: CharSequence? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             val person = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -142,16 +219,23 @@ class CallFilterService : NotificationListenerService() {
             null
         }
 
-        val candidates = listOf(
-            extras.getCharSequence(Notification.EXTRA_TITLE),
+        val rawCandidates = listOf(
             callPersonName,
+            extras.getCharSequence(Notification.EXTRA_TITLE),
             extras.getCharSequence(Notification.EXTRA_TITLE_BIG),
             extras.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE)
         )
-        return candidates
-            .firstOrNull { !it.isNullOrBlank() }
-            ?.toString()
-            ?.trim()
+
+        val validCandidates = mutableListOf<String>()
+        for (candidate in rawCandidates) {
+            val text = candidate?.toString()?.let { ContactMatcher.cleanForDisplay(it) }.orEmpty()
+            if (text.isNotEmpty() && !ContactMatcher.isSystemNotificationTitle(text)) {
+                if (text !in validCandidates) {
+                    validCandidates.add(text)
+                }
+            }
+        }
+        return validCandidates
     }
 
     private fun enableMaxRinger() {
@@ -179,10 +263,6 @@ class CallFilterService : NotificationListenerService() {
         }
     }
 
-    /**
-     * Si Instagram n'a pas déclenché sa propre sonnerie (car le téléphone était silencieux
-     * au moment où l'appel est arrivé en veille), lance la sonnerie par défaut du téléphone.
-     */
     private fun scheduleFallbackRingtoneCheck() {
         mainHandler.removeCallbacksAndMessages(null)
         mainHandler.postDelayed({
@@ -203,7 +283,7 @@ class CallFilterService : NotificationListenerService() {
             am.activePlaybackConfigurations.any { config ->
                 val usage = config.audioAttributes.usage
                 usage == AudioAttributes.USAGE_NOTIFICATION_RINGTONE ||
-                        usage == AudioAttributes.USAGE_VOICE_COMMUNICATION_SIGNALLING
+                    usage == AudioAttributes.USAGE_VOICE_COMMUNICATION_SIGNALLING
             }
         }.getOrDefault(false)
     }
@@ -241,10 +321,6 @@ class CallFilterService : NotificationListenerService() {
         }
     }
 
-    /**
-     * Surveille l'appel toutes les 500 ms pour couper instantanément la sonnerie de secours
-     * dès que l'utilisateur décroche (MODE_IN_COMMUNICATION) ou au bout de 45 s maximum.
-     */
     private fun scheduleFallbackMonitor() {
         mainHandler.postDelayed(object : Runnable {
             override fun run() {
@@ -294,9 +370,9 @@ class CallFilterService : NotificationListenerService() {
     companion object {
         private const val TAG = "SilentVIP.Service"
         private const val INSTAGRAM_PACKAGE = "com.instagram.android"
-        private const val GENERIC_APP_TITLE = "Instagram"
         private const val FALLBACK_CHECK_DELAY_MS = 500L
         private const val FALLBACK_MONITOR_INTERVAL_MS = 500L
         private const val MAX_FALLBACK_DURATION_MS = 45_000L
+        private const val BLACKLIST_SNOOZE_DURATION_MS = 3_600_000L
     }
 }

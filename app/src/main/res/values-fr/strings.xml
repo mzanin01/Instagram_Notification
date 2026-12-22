@@ -1,0 +1,93 @@
+<resources>
+    <string name="app_name">SilentVIP</string>
+    <string name="service_label">SilentVIP – Filtre d\'appels et notifications Instagram</string>
+
+    <string name="action_language">Langue</string>
+    <string name="action_tutorial">Tutoriel</string>
+    <string name="action_about">À propos et confidentialité</string>
+    <string name="tab_vip">Appels VIP</string>
+    <string name="tab_blacklist">Liste noire</string>
+
+    <string name="language_dialog_title">Langue de l\'application</string>
+    <string name="language_system">Langue du système</string>
+    <string name="language_french">Français</string>
+    <string name="language_english">English</string>
+    <string name="language_spanish">Español</string>
+
+    <string name="permissions_missing_title">Autorisations requises (%1$d/2)</string>
+    <string name="permissions_missing_subtitle">SilentVIP a besoin de lire les notifications Instagram et de gérer le mode sonnerie localement.</string>
+    <string name="perm_notif_title">Accès aux notifications</string>
+    <string name="perm_notif_desc">Détecte les appels Instagram entrants et masque les notifications des comptes bloqués.</string>
+    <string name="perm_notif_button">Autoriser les notifications</string>
+    <string name="perm_dnd_title">Contrôle du mode silencieux</string>
+    <string name="perm_dnd_desc">Active la sonnerie lors d\'un appel VIP, puis rétablit le silencieux à la fin de l\'appel.</string>
+    <string name="perm_dnd_button">Autoriser « Ne pas déranger »</string>
+    <string name="perm_status_granted">Actif</string>
+    <string name="perm_status_missing">Requis</string>
+    <string name="disclosure_offline_note">100 % hors-ligne : l\'analyse s\'effectue uniquement sur votre téléphone. Aucune permission Internet n\'est déclarée.</string>
+
+    <string name="battery_card_title">Fiabilité en veille</string>
+    <string name="battery_open_button">Réglage batterie</string>
+    <string name="battery_autostart_button">Démarrage auto</string>
+    <string name="battery_dismiss">Masquer</string>
+    <string name="battery_guide_xiaomi">Ouvrez « Puissance » puis choisissez « Aucune restriction » pour que les appels VIP sonnent écran éteint.</string>
+    <string name="battery_guide_samsung">Ouvrez « Batterie » puis sélectionnez « Non restreinte » pour que les appels VIP sonnent écran éteint.</string>
+    <string name="battery_guide_oppo">Ouvrez « Utilisation de la batterie » et autorisez l\'activité en arrière-plan pour rester actif en veille.</string>
+    <string name="battery_guide_huawei">Ouvrez « Batterie » puis « Lancement d\'application » et autorisez l\'exécution en arrière-plan.</string>
+    <string name="battery_guide_default">Ouvrez « Batterie » et sélectionnez « Non restreinte » pour garantir le filtrage écran verrouillé.</string>
+
+    <string name="vip_switch_title">Faire sonner les appels VIP</string>
+    <string name="vip_switch_on_desc">Laissez le téléphone en silencieux : seuls les appels Instagram de vos contacts VIP sonneront au maximum.</string>
+    <string name="vip_switch_off_desc">En pause. Les appels suivront le volume actuel de votre téléphone.</string>
+    <string name="vip_input_placeholder">Nom ou pseudo Instagram</string>
+    <string name="vip_section_header">Liste blanche VIP (%1$d)</string>
+    <string name="vip_empty_title">Aucun contact VIP</string>
+    <string name="vip_empty_desc">Saisissez un nom ou ajoutez un contact détecté ci-dessus dès réception d\'une notification.</string>
+
+    <string name="blacklist_switch_title">Masquer les comptes bloqués</string>
+    <string name="blacklist_switch_on_desc">Efface silencieusement toutes les notifications Instagram (messages, appels, activité) de ces comptes.</string>
+    <string name="blacklist_switch_off_desc">En pause. Les notifications des comptes en liste noire restent visibles.</string>
+    <string name="blacklist_input_placeholder">Nom ou pseudo à masquer</string>
+    <string name="blacklist_section_header">Liste noire (%1$d)</string>
+    <string name="blacklist_empty_title">Liste noire vide</string>
+    <string name="blacklist_empty_desc">Ajoutez les comptes Instagram dont vous ne souhaitez plus recevoir aucune notification.</string>
+
+    <string name="detected_section_title">Contacts détectés sur Instagram</string>
+    <string name="detected_clear">Effacer</string>
+    <string name="detected_empty">Les prochains comptes qui vous envoient un message ou un appel apparaîtront ici.</string>
+    <string name="action_add">Ajouter</string>
+    <string name="action_add_vip">+ VIP</string>
+    <string name="action_add_blacklist">Bloquer</string>
+    <string name="action_remove">Retirer</string>
+    <string name="badge_in_vip">VIP</string>
+    <string name="badge_in_blacklist">Bloqué</string>
+    <string name="error_empty_input">Saisissez un nom ou un pseudo.</string>
+    <string name="error_already_vip">Ce compte est déjà dans la liste VIP.</string>
+    <string name="error_already_blacklisted">Ce compte est déjà dans la liste noire.</string>
+
+    <string name="tutorial_skip">Passer</string>
+    <string name="tutorial_back">Retour</string>
+    <string name="tutorial_next">Suivant</string>
+    <string name="tutorial_finish">Commencer</string>
+    <string name="tutorial_step_indicator">Étape %1$d sur %2$d</string>
+
+    <string name="tutorial_s1_title">Le silence sélectif sur Instagram</string>
+    <string name="tutorial_s1_body">Gardez votre téléphone en silencieux. SilentVIP laisse sonner uniquement les appels de vos proches et masque les comptes indésirables, 100 % en local.</string>
+
+    <string name="tutorial_s2_title">Deux autorisations essentielles</string>
+    <string name="tutorial_s2_body">Activez la lecture des notifications pour identifier l\'expéditeur sur votre appareil, et l\'accès « Ne pas déranger » pour gérer le volume lors d\'un appel VIP.</string>
+
+    <string name="tutorial_s3_title">Liste blanche et liste noire</string>
+    <string name="tutorial_s3_body">Combinez les deux listes selon vos besoins : vos proches peuvent vous joindre en cas d\'urgence, tandis que les comptes bruyants disparaissent.</string>
+    <string name="tutorial_s3_vip_hint">Appels VIP : monte la sonnerie au maximum même en mode silencieux, puis coupe le son après l\'appel.</string>
+    <string name="tutorial_s3_block_hint">Liste noire : supprime instantanément messages et appels des comptes choisis.</string>
+
+    <string name="tutorial_s4_title">Reconnaissance intelligente</string>
+    <string name="tutorial_s4_body">Ajoutez un contact en un clic dès qu\'il vous écrit, ou tapez son pseudo : les espaces, majuscules, accents et préfixes multicomptes (« MonPseudo : Contact ») sont gérés automatiquement.</string>
+
+    <string name="about_title">À propos et confidentialité</string>
+    <string name="about_body_offline">SilentVIP fonctionne intégralement hors-ligne et ne demande aucune permission INTERNET. Vos listes et vos notifications ne quittent jamais votre téléphone.</string>
+    <string name="about_body_disclaimer">Application indépendante : SilentVIP n\'est ni affiliée, ni approuvée, ni sponsorisée par Instagram ou Meta Platforms, Inc.</string>
+    <string name="about_privacy_policy">Politique de confidentialité</string>
+    <string name="action_close">Fermer</string>
+</resources>

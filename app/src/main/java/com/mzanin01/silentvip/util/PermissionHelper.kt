@@ -9,11 +9,13 @@ import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
 import android.service.notification.NotificationListenerService
+import androidx.annotation.StringRes
 import androidx.core.app.NotificationManagerCompat
+import com.mzanin01.silentvip.R
 import com.mzanin01.silentvip.service.CallFilterService
 
 data class BatteryGuide(
-    val instruction: String,
+    @param:StringRes val instructionResId: Int,
     val showAutostartShortcut: Boolean
 )
 
@@ -39,10 +41,6 @@ object PermissionHelper {
         return powerManager.isIgnoringBatteryOptimizations(context.packageName)
     }
 
-    /**
-     * Sur Android 11+ (API 30+), ouvre DIRECTEMENT l'interrupteur de SilentVIP
-     * sans obliger l'utilisateur à chercher l'app dans la liste complète.
-     */
     fun openNotificationListenerSettings(context: Context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             val componentName = ComponentName(context, CallFilterService::class.java)
@@ -85,48 +83,42 @@ object PermissionHelper {
         startActivitySafely(context, intent)
     }
 
-    /**
-     * Retourne une consigne courte et exacte adaptée au téléphone de l'utilisateur.
-     */
     fun getBatteryGuideForCurrentDevice(): BatteryGuide {
         val brand = "${Build.MANUFACTURER} ${Build.BRAND}".lowercase()
         return when {
             brand.contains("xiaomi") || brand.contains("redmi") || brand.contains("poco") -> {
                 BatteryGuide(
-                    instruction = "Appuyez sur « Puissance » puis sélectionnez « Aucune restriction » pour que les appels sonnent même écran éteint.",
+                    instructionResId = R.string.battery_guide_xiaomi,
                     showAutostartShortcut = true
                 )
             }
             brand.contains("samsung") -> {
                 BatteryGuide(
-                    instruction = "Appuyez sur « Batterie » puis sélectionnez « Non restreinte » pour que les appels sonnent même écran éteint.",
+                    instructionResId = R.string.battery_guide_samsung,
                     showAutostartShortcut = false
                 )
             }
             brand.contains("oppo") || brand.contains("oneplus") || brand.contains("realme") -> {
                 BatteryGuide(
-                    instruction = "Appuyez sur « Utilisation de la batterie » puis activez « Autoriser l'activité en arrière-plan ».",
+                    instructionResId = R.string.battery_guide_oppo,
                     showAutostartShortcut = false
                 )
             }
             brand.contains("huawei") || brand.contains("honor") -> {
                 BatteryGuide(
-                    instruction = "Appuyez sur « Batterie » puis « Lancement d'application » et autorisez l'exécution en arrière-plan.",
+                    instructionResId = R.string.battery_guide_huawei,
                     showAutostartShortcut = false
                 )
             }
             else -> {
                 BatteryGuide(
-                    instruction = "Appuyez sur « Utilisation de la batterie » (ou « Batterie ») puis choisissez « Non restreinte ».",
+                    instructionResId = R.string.battery_guide_default,
                     showAutostartShortcut = false
                 )
             }
         }
     }
 
-    /**
-     * Raccourci direct vers le démarrage automatique (affiché uniquement sur Xiaomi / Redmi / Poco).
-     */
     fun openXiaomiAutostartSettings(context: Context) {
         val intent = Intent().apply {
             component = ComponentName(
